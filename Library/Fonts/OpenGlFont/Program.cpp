@@ -9,9 +9,6 @@
 #include <fstream>
 #include <algorithm>
 #include <vector>
-//#include <sstream>
-
-typedef unsigned char byte;
 
 static const char* GLTypeName(GLenum type)
 {
@@ -120,8 +117,11 @@ static std::vector<ActiveAttribInfo> GetActiveUserAttributes(GLuint program)
 	return result;
 }
 
-GLuint CreateProgramWithGeometryShader(const std::string& vertexShaderSource, const std::string& geometryShaderSource, const std::string& fragmentShaderSource, const std::vector<Attrib>& attribs)
+OGL::Program::Program(const std::string& vertexShaderSource, const std::string& geometryShaderSource, const std::string& fragmentShaderSource, const std::vector<Attrib>& attribs)
 {
+	if (!glCreateShader)
+		glewInit();
+
 	const bool hasGeometryShader = !geometryShaderSource.empty();
 	GLuint vertexShader = CreateShader(GL_VERTEX_SHADER, vertexShaderSource + ".vert");
 	GLuint fragmentShader = CreateShader(GL_FRAGMENT_SHADER, fragmentShaderSource + ".frag");
@@ -129,7 +129,7 @@ GLuint CreateProgramWithGeometryShader(const std::string& vertexShaderSource, co
 	if (hasGeometryShader)
 		geometryShader = CreateShader(GL_GEOMETRY_SHADER, geometryShaderSource + ".geom");
 
-	GLuint shaderProgram = glCreateProgram();
+	shaderProgram = glCreateProgram();
 
 	for (unsigned int attribNum = 0; attribNum < attribs.size(); attribNum++)
 	{
@@ -222,7 +222,7 @@ GLuint CreateProgramWithGeometryShader(const std::string& vertexShaderSource, co
 	if (hasGeometryShader)
 		glDeleteShader(geometryShader);
 
-	return shaderProgram;
+	glUseProgram(shaderProgram);
 }
 
 int sizeoftype(GLenum type)
@@ -311,9 +311,39 @@ float* CalcTangents(const std::vector<Attrib>& attribs, int firstAttrib, const f
 	return buffer;
 }
 
-GLuint CreateVBO(GLuint VAO, GLuint program, const std::vector<Attrib>& attribs, const byte* data, size_t dataSize, int firstAttrib, int incAttribs)
+void OGL::Program::CreateVertexObjects(const std::vector<Attrib>& attribs, const std::vector<float>& vertices, size_t dataSize, bool calculateTangents)
 {
-	unsigned int numProgramAttribs = (unsigned int)GetActiveUserAttributes(program).size();
+	// First 2 attributes are vertex + texutre
+	const int NUM_MAIN_ATTRIBUTES = 2;
+
+	glGenVertexArrays(1, &fontVAO);
+
+	auto vertexDataSize = vertices.size() * sizeof(float);
+	const float* vertexData = vertices.data();
+	if (calculateTangents)
+		vertexData = CalcTangents(attribs, 0, vertexData, vertexDataSize);	// Transform data to include tangents (not sure what this is for!)
+
+	CreateVBO(fontVAO, attribs, (const byte*)vertexData, vertexDataSize, 0, NUM_MAIN_ATTRIBUTES);
+
+	if (calculateTangents)
+		delete[] vertexData;	// Tidy buffer with tangents added
+
+	// Instance attributes - skip first 2
+	fontInstVBO = CreateVBO(fontVAO, attribs, nullptr, dataSize, NUM_MAIN_ATTRIBUTES, 0);
+}
+
+void OGL::Program::BindBuffers(size_t dataSize, const void* vertices)
+{
+	glBindBuffer(GL_ARRAY_BUFFER, fontInstVBO);
+
+	glBufferSubData(GL_ARRAY_BUFFER, 0, dataSize, vertices); // Be sure to use glBufferSubData and not glBufferData
+
+	glBindVertexArray(fontVAO);
+}
+
+GLuint OGL::Program::CreateVBO(GLuint VAO, const std::vector<Attrib>& attribs, const byte* data, size_t dataSize, int firstAttrib, int incAttribs)
+{
+	unsigned int numProgramAttribs = (unsigned int)GetActiveUserAttributes(shaderProgram).size();
 
 	int skipAttribs = (incAttribs == 0) ? 0 : (int)attribs.size() - incAttribs;
 
@@ -347,7 +377,7 @@ GLuint CreateVBO(GLuint VAO, GLuint program, const std::vector<Attrib>& attribs,
 	{
 		if (*attribs[attribNum].name)
 		{
-			GLint attribLoc = glGetAttribLocation(program, attribs[attribNum].name);
+			GLint attribLoc = glGetAttribLocation(shaderProgram, attribs[attribNum].name);
 			if (attribLoc == -1)
 			{
 				std::cout << "Attribute " << attribs[attribNum].name << " not found!\n";
@@ -382,23 +412,4 @@ GLuint CreateVBO(GLuint VAO, GLuint program, const std::vector<Attrib>& attribs,
 	}
 
 	return VBO;
-}
-
-GLuint CreateBufferFloatArray(GLuint program, const std::vector<Attrib>& attribs, const std::vector<float>& vertices, bool calculateTangents, int firstAttrib, int incAttribs)
-{
-	GLuint VAO;
-	glGenVertexArrays(1, &VAO);
-
-	auto dataSize = vertices.size() * sizeof(float);
-
-	const float* data = vertices.data();
-	if (calculateTangents)
-		data = CalcTangents(attribs, firstAttrib, data, dataSize);	// Transform data to include tangents (not sure what this is for!)
-
-	CreateVBO(VAO, program, attribs, (const byte*)data, dataSize, firstAttrib, incAttribs);
-
-	if (calculateTangents)
-		delete[] data;	// Tidy buffer with tangents added
-
-	return VAO;
 }

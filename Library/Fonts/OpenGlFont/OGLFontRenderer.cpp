@@ -2,6 +2,7 @@
 #include "OGLFontRenderer.h"
 #include <GL/glew.h>
 #include "D:\Code\repos\Vulkan\VulkanPlayground\Library\Fonts\CharData.h"
+#include <stdexcept>
 
 #include "Program.h"
 
@@ -35,6 +36,9 @@ void SizeChanged(unsigned int width, unsigned int height)
 
 void OpenGL2DFont::RecordCharacter(char32_t character, float x, float y, const glm::vec3& colour, float scale)
 {
+	if (index == MAX_STR_LEN)
+		throw std::runtime_error("Too many characters to render in one go!");
+
 	const CharData& charData = GetChar(character);
 	auto &fontDetails = fontInstVertices[index];
 	// Set position of glyph / texture co-ords
@@ -61,22 +65,12 @@ void OpenGL2DFont::SetupBackdrop(size_t x, size_t y, size_t backdropWidth, size_
 
 void OpenGL2DFont::RenderText(bool recreateFont)
 {
-	if (fontProgram == 0)
+	if (!fontProgramObj)
 	{
-		if (!glCreateShader)
-			glewInit();
-
-		fontProgram = CreateProgramWithGeometryShader("Font", "", "Font", fontAttribs);
-		glUseProgram(fontProgram);
-
-		// First 2 attributes are vertex + texutre
-		const int NUM_MAIN_ATTRIBUTES = 2;
-		fontVAO = CreateBufferFloatArray(fontProgram, fontAttribs, fontVertices, false, 0, NUM_MAIN_ATTRIBUTES);
-		// Instance attributes - skip first 2
-		fontInstVBO = CreateVBO(fontVAO, fontProgram, fontAttribs, nullptr, sizeof(fontInstVertices), NUM_MAIN_ATTRIBUTES, 0);
+		fontProgramObj = std::make_unique<OGL::Program>("Font", "", "Font", fontAttribs);	
+		fontProgramObj->CreateVertexObjects(fontAttribs, fontVertices, sizeof(fontInstVertices));
 
 		glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);	// Probably need to set this in the drawing function in case it's changed...
-
 		SizeChanged(initialWidth, initialHeight);
 	}
 
@@ -97,11 +91,7 @@ void OpenGL2DFont::RenderText(bool recreateFont)
 	}
 
 	glUniform3f(3, singleColour.x, singleColour.y, singleColour.z);
-	glBindBuffer(GL_ARRAY_BUFFER, fontInstVBO);
-
-	glBufferSubData(GL_ARRAY_BUFFER, 0, sizeof(FontVertixStruct) * index, fontInstVertices); // Be sure to use glBufferSubData and not glBufferData
-
-	glBindVertexArray(fontVAO);
+	fontProgramObj->BindBuffers(sizeof(FontVertixStruct) * index, fontInstVertices);
 
 	glUniform1ui(1, (GLuint)bitmapWidth);
 	glUniform1ui(2, (GLuint)bitmapHeight);

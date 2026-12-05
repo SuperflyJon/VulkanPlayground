@@ -19,6 +19,7 @@ struct Attrib
 };
 
 #include "D:\Code\repos\Vulkan\VulkanPlayground\Library\Fonts\FontData.h"
+#include "Program.h"
 
 struct FontVertixStruct
 {
@@ -32,7 +33,7 @@ class OpenGL2DFont : public FontData
 {
 public:
 	OpenGL2DFont(const std::string& faceName = "Arial", int fontSize = 24, unsigned int width = 0, unsigned int height = 0)
-		: initialWidth(width), initialHeight(height), fontProgram(0), fontVAO(0), fontInstVBO(0), fontTexture(UNSET_UINT), FontData(faceName, fontSize)
+		: initialWidth(width), initialHeight(height), fontTexture(UNSET_UINT), FontData(faceName, fontSize)
 	{
 	}
 
@@ -44,9 +45,7 @@ public:
 	void RenderText(bool recreateFont);
 
 private:
-	unsigned int fontProgram;
-	unsigned int fontVAO;
-	unsigned int fontInstVBO;
+	std::unique_ptr<OGL::Program> fontProgramObj;
 
 	static const int MAX_STR_LEN = 100;
 	FontVertixStruct fontInstVertices[MAX_STR_LEN];
