@@ -122,13 +122,6 @@ OGL::Program::Program(const std::string& vertexShaderSource, const std::string& 
 	if (!glCreateShader)
 		glewInit();
 
-	const bool hasGeometryShader = !geometryShaderSource.empty();
-	GLuint vertexShader = CreateShader(GL_VERTEX_SHADER, vertexShaderSource + ".vert");
-	GLuint fragmentShader = CreateShader(GL_FRAGMENT_SHADER, fragmentShaderSource + ".frag");
-	GLuint geometryShader = 0;
-	if (hasGeometryShader)
-		geometryShader = CreateShader(GL_GEOMETRY_SHADER, geometryShaderSource + ".geom");
-
 	shaderProgram = glCreateProgram();
 
 	for (unsigned int attribNum = 0; attribNum < attribs.size(); attribNum++)
@@ -136,11 +129,96 @@ OGL::Program::Program(const std::string& vertexShaderSource, const std::string& 
 		glBindAttribLocation(shaderProgram, attribNum, attribs[attribNum].name);
 	}
 
-	glAttachShader(shaderProgram, vertexShader);
-	glAttachShader(shaderProgram, fragmentShader);
-	if (hasGeometryShader)
-		glAttachShader(shaderProgram, geometryShader);
+	AddShader(GL_VERTEX_SHADER, vertexShaderSource + ".vert");
+	AddShader(GL_FRAGMENT_SHADER, fragmentShaderSource + ".frag");
+	if (!geometryShaderSource.empty())
+		AddShader(GL_GEOMETRY_SHADER, geometryShaderSource + ".geom");
 
+	LinkProgram();
+	CheckAttributes(attribs);
+
+	for (auto shader : shaders)
+		glDeleteShader(shader);
+
+	glUseProgram(shaderProgram);
+}
+
+void OGL::Program::AddShader(GLenum type, const std::string& filename)
+{
+	GLuint shader = CreateShader(type, filename);
+	glAttachShader(shaderProgram, shader);
+	shaders.push_back(shader);
+}
+
+void OGL::Program::CheckAttributes(const std::vector<Attrib>& attribs)
+{	// Check attribs are in use
+	auto activeAttribs = GetActiveUserAttributes(shaderProgram);
+	unsigned int numProgramAttribs = (unsigned int)activeAttribs.size();
+	if (numProgramAttribs > attribs.size() && attribs.size() > 0)
+	{
+		std::cout << "Program has " << numProgramAttribs << " attributes, but only expected " << attribs.size() << "!\n";
+	}
+
+	size_t testSize = std::max((size_t)numProgramAttribs, attribs.size());
+	for (const auto& info : activeAttribs)
+		testSize = std::max(testSize, (size_t)info.loc + 1);
+
+	std::vector<std::string> attribNames(testSize);
+	std::vector<Attrib> testAttribs(testSize);
+	for (const auto& info : activeAttribs)
+	{
+		attribNames[info.loc] = info.name;
+		const char* namePtr = attribNames[info.loc].c_str();
+		switch (info.type)
+		{
+		case GL_FLOAT:
+			testAttribs[info.loc] = { namePtr, 1, GL_FLOAT };
+			break;
+		case GL_FLOAT_VEC2:
+			testAttribs[info.loc] = { namePtr, 2, GL_FLOAT };
+			break;
+		case GL_FLOAT_VEC3:
+			testAttribs[info.loc] = { namePtr, 3, GL_FLOAT };
+			break;
+		case GL_FLOAT_VEC4:
+			testAttribs[info.loc] = { namePtr, 4, GL_FLOAT };
+			break;
+		case GL_UNSIGNED_INT_VEC2:
+			testAttribs[info.loc] = { namePtr, 2, GL_UNSIGNED_INT };	// Hmmm short vs int (probably needs rethinking)
+			break;
+		default:
+			std::cout << "Unexpected attribute type!\n";
+			break;
+		}
+	}
+
+	for (unsigned int attribNum = 0; attribNum < attribs.size(); attribNum++)
+	{
+		bool progAttribValid = (attribNum < testAttribs.size() && testAttribs[attribNum].name != nullptr);
+		if (*attribs[attribNum].name && (!progAttribValid || strcmp(attribs[attribNum].name, testAttribs[attribNum].name)))
+		{
+			std::cout << "Expected attribute " << attribs[attribNum].name << " not found";
+			if (progAttribValid)
+				std::cout << ", " << testAttribs[attribNum].name << " found instead";
+			std::cout << "\n";
+		}
+		if (progAttribValid)
+		{
+			if (attribs[attribNum].numDataPoints != testAttribs[attribNum].numDataPoints)
+			{
+				std::cout << "Attribute " << testAttribs[attribNum].name << " is size " << testAttribs[attribNum].numDataPoints << " expected size " << attribs[attribNum].numDataPoints << "!\n";
+			}
+			if (attribs[attribNum].type != testAttribs[attribNum].type)
+			{
+				if (!(attribs[attribNum].type == GL_UNSIGNED_SHORT && testAttribs[attribNum].type == GL_UNSIGNED_INT))	// Allowable conversion - there are others...
+					std::cout << "Attribute " << testAttribs[attribNum].name << " is type " << GLTypeName(testAttribs[attribNum].type) << " expected type " << GLTypeName(attribs[attribNum].type) << "!\n";
+			}
+		}
+	}
+}
+
+void OGL::Program::LinkProgram()
+{
 	glLinkProgram(shaderProgram);
 
 	GLint success;
@@ -150,79 +228,6 @@ OGL::Program::Program(const std::string& vertexShaderSource, const std::string& 
 		glGetProgramInfoLog(shaderProgram, 512, NULL, infoLog);
 		std::cout << "ERROR::PROGRAM::LINKER_FAILED\n" << infoLog << std::endl;
 	}
-	else
-	{	// Check attribs are in use
-		auto activeAttribs = GetActiveUserAttributes(shaderProgram);
-		unsigned int numProgramAttribs = (unsigned int)activeAttribs.size();
-		if (numProgramAttribs > attribs.size() && attribs.size() > 0)
-		{
-			std::cout << "Program has " << numProgramAttribs << " attributes, but only expected " << attribs.size() << "!\n";
-		}
-
-		size_t testSize = std::max((size_t)numProgramAttribs, attribs.size());
-		for (const auto& info : activeAttribs)
-			testSize = std::max(testSize, (size_t)info.loc + 1);
-
-		std::vector<std::string> attribNames(testSize);
-		std::vector<Attrib> testAttribs(testSize);
-		for (const auto& info : activeAttribs)
-		{
-			attribNames[info.loc] = info.name;
-			const char* namePtr = attribNames[info.loc].c_str();
-			switch (info.type)
-			{
-			case GL_FLOAT:
-				testAttribs[info.loc] = { namePtr, 1, GL_FLOAT };
-				break;
-			case GL_FLOAT_VEC2:
-				testAttribs[info.loc] = { namePtr, 2, GL_FLOAT };
-				break;
-			case GL_FLOAT_VEC3:
-				testAttribs[info.loc] = { namePtr, 3, GL_FLOAT };
-				break;
-			case GL_FLOAT_VEC4:
-				testAttribs[info.loc] = { namePtr, 4, GL_FLOAT };
-				break;
-			case GL_UNSIGNED_INT_VEC2:
-				testAttribs[info.loc] = { namePtr, 2, GL_UNSIGNED_INT };	// Hmmm short vs int (probably needs rethinking)
-				break;
-			default:
-				std::cout << "Unexpected attribute type!\n";
-				break;
-			}
-		}
-
-		for (unsigned int attribNum = 0; attribNum < attribs.size(); attribNum++)
-		{
-			bool progAttribValid = (attribNum < testAttribs.size() && testAttribs[attribNum].name != nullptr);
-			if (*attribs[attribNum].name && (!progAttribValid || strcmp(attribs[attribNum].name, testAttribs[attribNum].name)))
-			{
-				std::cout << "Expected attribute " << attribs[attribNum].name << " not found";
-				if (progAttribValid)
-					std::cout << ", " << testAttribs[attribNum].name << " found instead";
-				std::cout << "\n";
-			}
-			if (progAttribValid)
-			{
-				if (attribs[attribNum].numDataPoints != testAttribs[attribNum].numDataPoints)
-				{
-					std::cout << "Attribute " << testAttribs[attribNum].name << " is size " << testAttribs[attribNum].numDataPoints << " expected size " << attribs[attribNum].numDataPoints << "!\n";
-				}
-				if (attribs[attribNum].type != testAttribs[attribNum].type)
-				{
-					if (!(attribs[attribNum].type == GL_UNSIGNED_SHORT && testAttribs[attribNum].type == GL_UNSIGNED_INT))	// Allowable conversion - there are others...
-						std::cout << "Attribute " << testAttribs[attribNum].name << " is type " << GLTypeName(testAttribs[attribNum].type) << " expected type " << GLTypeName(attribs[attribNum].type) << "!\n";
-				}
-			}
-		}
-	}
-
-	glDeleteShader(vertexShader);
-	glDeleteShader(fragmentShader);
-	if (hasGeometryShader)
-		glDeleteShader(geometryShader);
-
-	glUseProgram(shaderProgram);
 }
 
 int sizeoftype(GLenum type)
