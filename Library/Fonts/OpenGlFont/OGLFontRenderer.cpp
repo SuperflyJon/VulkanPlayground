@@ -14,8 +14,8 @@ std::vector<Attrib> fontAttribs = {
 	{ "textureAttrib",	2 , GL_FLOAT, false },
 	{ "pos",	2 , GL_FLOAT, true },
 	{ "size",	2 , GL_FLOAT, true },
-	{ "textorg",	2 , GL_UNSIGNED_SHORT, true },
-	{ "textoff",	2 , GL_UNSIGNED_SHORT, true }
+	{ "textorg",	2 , GL_UNSIGNED_INT, true },
+	{ "textoff",	2 , GL_UNSIGNED_INT, true }
 };
 
 std::vector<GLfloat> fontVertices = {
@@ -44,8 +44,8 @@ void OpenGL2DFont::RecordCharacter(char32_t character, float x, float y, const g
 	// Set position of glyph / texture co-ords
 	fontDetails.pos = glm::vec2(x, y + ( (int)charData.Bitmap_top()) * scale);
 	fontDetails.size = glm::vec2(charData.Width() * scale, -(float)(charData.Rows() * scale));
-	fontDetails.textorgX = (short)charData.OffsetX(), fontDetails.textorgY = (short)charData.OffsetY();
-	fontDetails.textoffX = (short)charData.Width(), fontDetails.textoffY = (short)charData.Rows();
+	fontDetails.textorg = glm::uvec2(charData.OffsetX(), charData.OffsetY());
+	fontDetails.textoff = glm::uvec2(charData.Width(), charData.Rows());
 	index++;
 	singleColour = colour;
 }
@@ -58,8 +58,8 @@ void OpenGL2DFont::SetupBackdrop(size_t x, size_t y, size_t backdropWidth, size_
 	auto& fontDetails = fontInstVertices[index];
 	fontDetails.pos = glm::vec2((float)x, (float)y);
 	fontDetails.size = glm::vec2(backdropWidth, backdropHeight);
-	fontDetails.textorgX = (short)charData.OffsetX() + (short)(charData.Width() + 1) / 2, fontDetails.textorgY = (short)charData.OffsetY();
-	fontDetails.textoffX = 1, fontDetails.textoffY = 1;
+	fontDetails.textorg = glm::uvec2(charData.OffsetX() + (charData.Width() + 1) / 2, charData.OffsetY());
+	fontDetails.textoff = glm::uvec2(1, 1);
 	index++;
 }
 

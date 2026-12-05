@@ -25,8 +25,8 @@ struct FontVertixStruct
 {
 	glm::vec2 pos;
 	glm::vec2 size;
-	unsigned short textorgX, textorgY;
-	unsigned short textoffX, textoffY;
+	glm::uvec2 textorg;
+	glm::uvec2 textoff;
 };
 
 class OpenGL2DFont : public FontData
