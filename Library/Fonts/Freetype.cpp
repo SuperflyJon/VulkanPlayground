@@ -2,13 +2,22 @@
 #include "Freetype.h"
 #include <ft2build.h>
 #include FT_FREETYPE_H
-#include <string>
-#include <sstream>
+#include <algorithm>
+#include <array>
+#include <dwrite_2.h>
 #include <iomanip>
 #include <map>
-#include <array>
+#include <optional>
+#include <sstream>
+#include <string>
+#include <wrl/client.h>
 #include "Utils/FileUtil.h"
+#include "Utils/StrUtil.h"
 #include "Utils/WinUtil.h"
+
+#pragma comment(lib, "dwrite.lib")
+
+using Microsoft::WRL::ComPtr;
 
 constexpr char32_t TofuChar = 0x000025A1;	// Tofu unfound character
 constexpr char32_t UnicodeReplacementChar = 0xFFFD;	// Replacement character for invalid unicode sequences
@@ -74,9 +83,9 @@ FreetypeDelayed& GetFtLib()
 class FTI_Font
 {
 public:
-	FTI_Font(FT_Library ftLib, const std::string& fontName, int fontSize)
+	FTI_Font(FT_Library ftLib, const std::string& fontName, FT_Long faceIndex, int fontSize)
 	{
-		if (GetFtLib().FT_New_Face(ftLib, fontName.c_str(), 0, &face))
+		if (GetFtLib().FT_New_Face(ftLib, fontName.c_str(), faceIndex, &face))
 			throw std::runtime_error("ERROR::FREETYPE: Failed to load font");
 
 		// Fixed sized fonts are no longer used but just in case
@@ -141,16 +150,231 @@ private:
 	FT_Face face;
 };
 
+struct FontSource
+{
+	std::string fileName;
+	FT_Long faceIndex = 0;
+
+	bool operator<(const FontSource& other) const
+	{
+		int cmp = _stricmp(fileName.c_str(), other.fileName.c_str());
+		if (cmp != 0)
+			return cmp < 0;
+		return faceIndex < other.faceIndex;
+	}
+
+	bool operator==(const FontSource& other) const
+	{
+		return StrUtils::CaselessCompare(fileName, other.fileName) && faceIndex == other.faceIndex;
+	}
+};
+
+class DWriteTextAnalysisSource final : public IDWriteTextAnalysisSource
+{
+public:
+	explicit DWriteTextAnalysisSource(std::wstring text) : m_text(std::move(text)) {}
+
+	UINT32 Length() const { return static_cast<UINT32>(m_text.size()); }
+
+	IFACEMETHOD(QueryInterface)(REFIID riid, void** ppvObject) override
+	{
+		if (!ppvObject)
+			return E_POINTER;
+		if (riid == __uuidof(IUnknown) || riid == __uuidof(IDWriteTextAnalysisSource))
+		{
+			*ppvObject = static_cast<IDWriteTextAnalysisSource*>(this);
+			AddRef();
+			return S_OK;
+		}
+		*ppvObject = nullptr;
+		return E_NOINTERFACE;
+	}
+
+	IFACEMETHOD_(ULONG, AddRef)() override { return 1; }
+	IFACEMETHOD_(ULONG, Release)() override { return 1; }
+
+	IFACEMETHOD(GetTextAtPosition)(UINT32 textPosition, WCHAR const** textString, UINT32* textLength) override
+	{
+		if (textPosition >= m_text.size())
+		{
+			*textString = nullptr;
+			*textLength = 0;
+		}
+		else
+		{
+			*textString = m_text.data() + textPosition;
+			*textLength = static_cast<UINT32>(m_text.size() - textPosition);
+		}
+		return S_OK;
+	}
+
+	IFACEMETHOD(GetTextBeforePosition)(UINT32 textPosition, WCHAR const** textString, UINT32* textLength) override
+	{
+		if (textPosition == 0 || textPosition > m_text.size())
+		{
+			*textString = nullptr;
+			*textLength = 0;
+		}
+		else
+		{
+			*textString = m_text.data();
+			*textLength = textPosition;
+		}
+		return S_OK;
+	}
+
+	IFACEMETHOD_(DWRITE_READING_DIRECTION, GetParagraphReadingDirection)() override
+	{
+		return DWRITE_READING_DIRECTION_LEFT_TO_RIGHT;
+	}
+
+	IFACEMETHOD(GetLocaleName)(UINT32 textPosition, UINT32* textLength, WCHAR const** localeName) override
+	{
+		*textLength = (textPosition < m_text.size()) ? static_cast<UINT32>(m_text.size() - textPosition) : 0;
+		*localeName = L"";
+		return S_OK;
+	}
+
+	IFACEMETHOD(GetNumberSubstitution)(UINT32 textPosition, UINT32* textLength, IDWriteNumberSubstitution** numberSubstitution) override
+	{
+		*textLength = (textPosition < m_text.size()) ? static_cast<UINT32>(m_text.size() - textPosition) : 0;
+		*numberSubstitution = nullptr;
+		return S_OK;
+	}
+
+private:
+	std::wstring m_text;
+};
+
+class DirectWriteFallback
+{
+public:
+	DirectWriteFallback()
+	{
+		ComPtr<IDWriteFactory> factory;
+		if (FAILED(DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory), reinterpret_cast<IUnknown**>(factory.GetAddressOf()))))
+			return;
+		if (FAILED(factory.As(&m_factory)))
+			return;
+		if (FAILED(m_factory->GetSystemFontFallback(&m_fallback)))
+			return;
+		m_factory->GetSystemFontCollection(&m_fontCollection);
+	}
+
+	bool IsAvailable() const { return m_fallback != nullptr; }
+
+	std::optional<FontSource> FindFont(const std::string& baseFaceName, char32_t character) const
+	{
+		if (!m_fallback)
+			return std::nullopt;
+
+		std::wstring utf16 = StrUtils::UTF32toUTF16({ character });
+		if (utf16.empty())
+			return std::nullopt;
+
+		DWriteTextAnalysisSource source(std::move(utf16));
+		std::wstring baseFamily = StrUtils::Widen(baseFaceName);
+
+		UINT32 mappedLength = 0;
+		ComPtr<IDWriteFont> mappedFont;
+		FLOAT scale = 1.0f;
+		HRESULT hr = m_fallback->MapCharacters(
+			&source,
+			0,
+			source.Length(),
+			m_fontCollection.Get(),
+			baseFamily.empty() ? nullptr : baseFamily.c_str(),
+			DWRITE_FONT_WEIGHT_NORMAL,
+			DWRITE_FONT_STYLE_NORMAL,
+			DWRITE_FONT_STRETCH_NORMAL,
+			&mappedLength,
+			&mappedFont,
+			&scale);
+
+		if (FAILED(hr) || !mappedFont || mappedLength == 0)
+			return std::nullopt;
+
+		ComPtr<IDWriteFontFace> fontFace;
+		if (FAILED(mappedFont->CreateFontFace(&fontFace)))
+			return std::nullopt;
+
+		UINT32 fileCount = 0;
+		if (FAILED(fontFace->GetFiles(&fileCount, nullptr)) || fileCount == 0)
+			return std::nullopt;
+
+		std::vector<IDWriteFontFile*> rawFiles(fileCount, nullptr);
+		if (FAILED(fontFace->GetFiles(&fileCount, rawFiles.data())))
+			return std::nullopt;
+
+		ComPtr<IDWriteFontFile> fontFile;
+		fontFile.Attach(rawFiles[0]);
+		for (UINT32 i = 1; i < fileCount; ++i)
+		{
+			if (rawFiles[i])
+				rawFiles[i]->Release();
+		}
+
+		const void* refKey = nullptr;
+		UINT32 refKeySize = 0;
+		if (FAILED(fontFile->GetReferenceKey(&refKey, &refKeySize)))
+			return std::nullopt;
+
+		ComPtr<IDWriteFontFileLoader> loader;
+		if (FAILED(fontFile->GetLoader(&loader)))
+			return std::nullopt;
+
+		ComPtr<IDWriteLocalFontFileLoader> localLoader;
+		if (FAILED(loader.As(&localLoader)))
+			return std::nullopt;
+
+		UINT32 pathLen = 0;
+		if (FAILED(localLoader->GetFilePathLengthFromKey(refKey, refKeySize, &pathLen)))
+			return std::nullopt;
+
+		std::wstring filePath(pathLen + 1, L'\0');
+		if (FAILED(localLoader->GetFilePathFromKey(refKey, refKeySize, filePath.data(), pathLen + 1)))
+			return std::nullopt;
+		filePath.resize(pathLen);
+
+		return FontSource{ StrUtils::Narrow(filePath), static_cast<FT_Long>(fontFace->GetIndex()) };
+	}
+
+private:
+	ComPtr<IDWriteFactory2> m_factory;
+	ComPtr<IDWriteFontFallback> m_fallback;
+	ComPtr<IDWriteFontCollection> m_fontCollection;
+};
+
+DirectWriteFallback& GetDirectWriteFallback()
+{
+	static DirectWriteFallback dwFallback;
+	return dwFallback;
+}
+
 class FreeTypeInternal
 {
 public:
-	FreeTypeInternal(int fontSize)
-		: fontSize(fontSize)
+	FreeTypeInternal(const std::string& faceName, int fontSize)
+		: baseFaceName(faceName), fontSize(fontSize)
 	{
 		GetFtLib().Setup();
 
 		if (GetFtLib().FT_Init_FreeType(&ftLib))
 			throw std::runtime_error("ERROR::FREETYPE: Could not initialise FreeType Library");
+
+		AddFont(WinUtils::GetFontFilename(faceName));
+		// Add colour emoji font as first fallback
+		AddFont(WinUtils::GetFontFilename("Segoe UI Emoji"));
+
+		if (!GetDirectWriteFallback().IsAvailable())
+		{
+			auto linkedFonts = WinUtils::GetLinkedFonts(faceName);
+			if (linkedFonts.empty())
+				linkedFonts = WinUtils::GetLinkedFonts("Lucida Sans Unicode");
+
+			for (const auto& linkedFont : linkedFonts)
+				AddFont(linkedFont);
+		}
 	}
 	~FreeTypeInternal()
 	{
@@ -158,48 +382,81 @@ public:
 		GetFtLib().FT_Done_FreeType(ftLib);
 	}
 
-	FTI_Font& CreateFont(const std::string& fontName)
+	FTI_Font& CreateFont(const FontSource& source)
 	{
-		auto it = fonts.find(fontName);
+		auto it = fonts.find(source);
 		if (it == fonts.end())
 		{
-			fonts[fontName] = std::make_unique<FTI_Font>(ftLib, fontName, fontSize);
-			it = fonts.find(fontName);
+			fonts[source] = std::make_unique<FTI_Font>(ftLib, source.fileName, source.faceIndex, fontSize);
+			it = fonts.find(source);
 		}
 		return *it->second.get();
 	}
 
-	int GetKerning(const std::string& fontName, int firstGlyphIndex, int secondGlyphIndex)
+	GlyphPtr FindGlyphInFonts(char32_t character)
 	{
-		return fonts[fontName]->GetKerning(firstGlyphIndex, secondGlyphIndex);
+		for (const auto& source : fontSources)
+		{
+			if (auto glyph = CreateFont(source).FindGlyph(character))
+				return glyph;
+		}
+
+		if (auto fallbackSource = GetDirectWriteFallback().FindFont(baseFaceName, character))
+		{
+			if (std::find(fontSources.begin(), fontSources.end(), *fallbackSource) == fontSources.end())
+			{
+				fontSources.push_back(*fallbackSource);
+				if (auto glyph = CreateFont(*fallbackSource).FindGlyph(character))
+					return glyph;
+			}
+		}
+
+		return nullptr;
+	}
+
+	int GetKerning(int firstGlyphIndex, int secondGlyphIndex)
+	{
+		return CreateFont(fontSources.front()).GetKerning(firstGlyphIndex, secondGlyphIndex);
 	}
 
 	int GetLineAscent()
 	{
-		if (fonts.empty())
+		if (fontSources.empty())
 			return 0;
-		else
-			return fonts.begin()->second->GetLineAscent() / 64;
+		return CreateFont(fontSources.front()).GetLineAscent() / 64;
 	}
 	int GetLineDescent()
 	{
-		if (fonts.empty())
+		if (fontSources.empty())
 			return 0;
-		else
-			return fonts.begin()->second->GetLineDescent() / 64;
+		return CreateFont(fontSources.front()).GetLineDescent() / 64;
 	}
 
 private:
+	void AddFont(std::string fontFilename)
+	{
+		if (!FileUtils::FileExists(fontFilename))
+		{
+			fontFilename = WinUtils::GetWindowsFontPath() + fontFilename;
+			if (!FileUtils::FileExists(fontFilename))
+				return;
+		}
+		FontSource source{ std::move(fontFilename), 0 };
+		if (std::find(fontSources.begin(), fontSources.end(), source) == fontSources.end())
+			fontSources.push_back(std::move(source));
+	}
+
 	FT_Library ftLib;
 
-	std::map<std::string, std::unique_ptr<FTI_Font>> fonts;
+	std::string baseFaceName;
+	std::vector<FontSource> fontSources;
+	std::map<FontSource, std::unique_ptr<FTI_Font>> fonts;
 	int fontSize;
 };
 
 FreeTypeFont::FreeTypeFont(const std::string& faceName, int fontSize)
+	: m_internal(std::make_unique<FreeTypeInternal>(faceName, fontSize))
 {
-	FindFontNames(faceName);
-	InitFreetype(fontSize);
 }
 
 int FreeTypeFont::GetLineAscent()
@@ -214,63 +471,20 @@ int FreeTypeFont::GetLineDescent()
 
 FreeTypeFont::~FreeTypeFont() = default;
 
-void FreeTypeFont::FindFontNames(const std::string& faceName)
-{
-	auto AddFont = [this](std::string fontFilename)
-		{
-			if (!FileUtils::FileExists(fontFilename))
-			{
-				fontFilename = WinUtils::GetWindowsFontPath() + fontFilename;
-				if (!FileUtils::FileExists(fontFilename))
-					return;
-			}
-			fontNames.push_back(fontFilename);
-		};
-
-	AddFont(WinUtils::GetFontFilename(faceName));
-
-	// Add colour emoji font as first fallback
-	AddFont(WinUtils::GetFontFilename("Segoe UI Emoji"));
-
-	// Find other fallback fonts
-	auto linkedFonts = WinUtils::GetLinkedFonts(faceName);
-	if (linkedFonts.empty())
-		linkedFonts = WinUtils::GetLinkedFonts("Lucida Sans Unicode");	// Try this font for fallbacks instead
-
-	for (auto linkedFont : linkedFonts)
-		AddFont(linkedFont);
-}
-
-GlyphPtr FreeTypeFont::FindGlyphInFonts(char32_t character)
-{
-	for (auto& face : fontNames)
-	{
-		auto glyph = m_internal->CreateFont(face).FindGlyph(character);
-		if (glyph != nullptr)
-			return glyph;
-	}
-	return nullptr;
-}
-
 GlyphPtr FreeTypeFont::FindGlyph(char32_t character)
 {
-	if (auto glyph = FindGlyphInFonts(character))
+	if (auto glyph = m_internal->FindGlyphInFonts(character))
 		return glyph;
 
 	// Not found - use a fallback character
 	static constexpr std::array<char32_t, 3> fallbackChars { UnicodeReplacementChar, TofuChar, U'?' };
 	for (auto fallbackChar : fallbackChars)
 	{
-		if (auto glyph = FindGlyphInFonts(fallbackChar))
+		if (auto glyph = m_internal->FindGlyphInFonts(fallbackChar))
 			return glyph;
 	}
 	// Unlikely to get here but just in case - throw an error
 	throw std::runtime_error("Unable to find glyph for character " + GetUnicodeOutput(character) + " and no more fallbacks available!");
-}
-
-void FreeTypeFont::InitFreetype(int fontSize)
-{
-	m_internal = std::make_unique<FreeTypeInternal>(fontSize);
 }
 
 std::unique_ptr<CharData> FreeTypeFont::LoadGlyphData(char32_t character, bool& anyColourGlyphs)
@@ -289,5 +503,5 @@ std::unique_ptr<CharData> FreeTypeFont::LoadGlyphData(char32_t character, bool& 
 
 int FreeTypeFont::CalcKern(int firstChar, int secondChar)
 {
-	return m_internal->GetKerning(fontNames.front(), firstChar, secondChar);	// Use main font for kerning calculations
+	return m_internal->GetKerning(firstChar, secondChar);	// Use main font for kerning calculations
 }
