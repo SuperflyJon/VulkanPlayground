@@ -1,7 +1,7 @@
 ﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 18
-VisualStudioVersion = 18.3.11512.155 d18.3
+VisualStudioVersion = 18.3.11512.155
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Basics", "Basics\Basics.vcxproj", "{8698CB22-68ED-435C-B9D0-DB5A64770111}"
 EndProject
@@ -10,6 +10,16 @@ EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "FontLib", "..\Library\Fonts\FontLib.vcxproj", "{7982098C-1985-40C9-8A07-69605796AEEF}"
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Utils", "..\Library\Utils\Utils.vcxproj", "{369110EF-CB0A-4C9E-8328-D70C34180499}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "SimpleExample", "..\Library\Fonts\OpenGlFont\Example\SimpleExample.vcxproj", "{3A1024EF-46F5-4B8E-AD42-35D24496D04D}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Fonts", "Fonts", "{7A08FD02-E8F0-48B9-A236-6985210F9872}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "OpenGL", "OpenGL", "{20300532-4649-4035-A101-D4A91E7AFDC7}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "OpenGlFont", "..\Library\Fonts\OpenGlFont\OpenGlFont.vcxproj", "{A71295CB-510C-499D-BBE0-AFE1F276AC63}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Vulkan Playground", "Vulkan Playground", "{FB3C64B6-DF17-4811-9740-4E02103F0A49}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -33,9 +43,25 @@ Global
 		{369110EF-CB0A-4C9E-8328-D70C34180499}.Debug|x64.Build.0 = Debug|x64
 		{369110EF-CB0A-4C9E-8328-D70C34180499}.Release|x64.ActiveCfg = Release|x64
 		{369110EF-CB0A-4C9E-8328-D70C34180499}.Release|x64.Build.0 = Release|x64
+		{3A1024EF-46F5-4B8E-AD42-35D24496D04D}.Debug|x64.ActiveCfg = Debug|x64
+		{3A1024EF-46F5-4B8E-AD42-35D24496D04D}.Debug|x64.Build.0 = Debug|x64
+		{3A1024EF-46F5-4B8E-AD42-35D24496D04D}.Release|x64.ActiveCfg = Release|x64
+		{3A1024EF-46F5-4B8E-AD42-35D24496D04D}.Release|x64.Build.0 = Release|x64
+		{A71295CB-510C-499D-BBE0-AFE1F276AC63}.Debug|x64.ActiveCfg = Debug|x64
+		{A71295CB-510C-499D-BBE0-AFE1F276AC63}.Debug|x64.Build.0 = Debug|x64
+		{A71295CB-510C-499D-BBE0-AFE1F276AC63}.Release|x64.ActiveCfg = Release|x64
+		{A71295CB-510C-499D-BBE0-AFE1F276AC63}.Release|x64.Build.0 = Release|x64
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{8698CB22-68ED-435C-B9D0-DB5A64770111} = {FB3C64B6-DF17-4811-9740-4E02103F0A49}
+		{2D3F3B8D-6B92-4BF4-9317-0815D5E93503} = {FB3C64B6-DF17-4811-9740-4E02103F0A49}
+		{7982098C-1985-40C9-8A07-69605796AEEF} = {7A08FD02-E8F0-48B9-A236-6985210F9872}
+		{3A1024EF-46F5-4B8E-AD42-35D24496D04D} = {20300532-4649-4035-A101-D4A91E7AFDC7}
+		{20300532-4649-4035-A101-D4A91E7AFDC7} = {7A08FD02-E8F0-48B9-A236-6985210F9872}
+		{A71295CB-510C-499D-BBE0-AFE1F276AC63} = {20300532-4649-4035-A101-D4A91E7AFDC7}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {C69A9789-BD62-4467-AD08-1B9EAA726092}

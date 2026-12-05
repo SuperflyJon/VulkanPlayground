@@ -43,6 +43,8 @@ public:
 
 	void SetBackground(const glm::vec3& colour) { backgroundColour = colour; }
 
+	void SwapY() { swapY = YSwap::Swap; }
+
 protected:
 	bool LayoutHorizontal(PrintInfo& print);
 	void TruncatePreviousPrint();
