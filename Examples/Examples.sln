@@ -21,6 +21,8 @@ Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "OpenGlFont", "..\Library\Fo
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Vulkan Playground", "Vulkan Playground", "{FB3C64B6-DF17-4811-9740-4E02103F0A49}"
 EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "SimpleFontExample", "SimpleFontExample\SimpleFontExample.vcxproj", "{64219B7D-F881-4C3C-AAC8-FB842440CCE1}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|x64 = Debug|x64
@@ -51,6 +53,10 @@ Global
 		{A71295CB-510C-499D-BBE0-AFE1F276AC63}.Debug|x64.Build.0 = Debug|x64
 		{A71295CB-510C-499D-BBE0-AFE1F276AC63}.Release|x64.ActiveCfg = Release|x64
 		{A71295CB-510C-499D-BBE0-AFE1F276AC63}.Release|x64.Build.0 = Release|x64
+		{64219B7D-F881-4C3C-AAC8-FB842440CCE1}.Debug|x64.ActiveCfg = Debug|x64
+		{64219B7D-F881-4C3C-AAC8-FB842440CCE1}.Debug|x64.Build.0 = Debug|x64
+		{64219B7D-F881-4C3C-AAC8-FB842440CCE1}.Release|x64.ActiveCfg = Release|x64
+		{64219B7D-F881-4C3C-AAC8-FB842440CCE1}.Release|x64.Build.0 = Release|x64
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -62,6 +68,7 @@ Global
 		{3A1024EF-46F5-4B8E-AD42-35D24496D04D} = {20300532-4649-4035-A101-D4A91E7AFDC7}
 		{20300532-4649-4035-A101-D4A91E7AFDC7} = {7A08FD02-E8F0-48B9-A236-6985210F9872}
 		{A71295CB-510C-499D-BBE0-AFE1F276AC63} = {20300532-4649-4035-A101-D4A91E7AFDC7}
+		{64219B7D-F881-4C3C-AAC8-FB842440CCE1} = {7A08FD02-E8F0-48B9-A236-6985210F9872}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {C69A9789-BD62-4467-AD08-1B9EAA726092}

@@ -22,11 +22,11 @@ struct PosData
 class Vulkan2DFont : public FontData, public ITidy
 {
 public:
-	Vulkan2DFont(VulkanSystem& system, const std::string& faceName = "Arial", int fontSize = 24) : FontData(faceName, fontSize), system(system)
+	Vulkan2DFont(const std::string& faceName = "Arial", int fontSize = 24) : FontData(faceName, fontSize)
 	{
 	}
 
-	void SetupBuffers() override;
+	void SetupBuffers(VulkanSystem* pSystem) override;
 	void RecordCharacter(char32_t character, float x, float y, const glm::vec3& colour, float scale) override;
 	void SetupBackdrop(size_t x, size_t y, size_t backdropWidth, size_t backdropHeight, const glm::vec3& backgroundColour) override;
 	uint32_t CurBufCharCount() const;
@@ -39,8 +39,8 @@ public:
 		pData = (PosData*)vertexMemory;
 	}
 
-	void Setup(VulkanApplication& theApp, VkExtent2D workingExtent, const RenderPass& renderPass);
-	void Draw(VkCommandBuffer commandBuffer);
+	void Setup(VulkanApplication& theApp, VkExtent2D workingExtent, const RenderPass& renderPass, VulkanSystem& system);
+	void Draw(VkCommandBuffer commandBuffer, VulkanSystem& system);
 
 	bool IsValid() const override { return pipeline.Created(); }
 
@@ -51,8 +51,6 @@ public:
 
 private:
 	PosData& GetNextPosData();
-
-	VulkanSystem& system;
 
 	Descriptor descriptor;
 	Pipeline pipeline;

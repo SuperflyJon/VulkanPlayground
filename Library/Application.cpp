@@ -29,14 +29,20 @@ void VulkanApplication::SetupObjects(VulkanSystem& system, RenderPasses& renderP
 void VulkanApplication::SetupWindowObjects(SwapChain& swapChain, VkSurfaceKHR windowSurface, VulkanSystem& system, RenderPasses& renderPasses)
 {
 	// For simplicity, recreate everything
+	objectsCreated = false;
 	swapChain.Tidy(system);
 	TidyPipelines(system);
 	TidyDescriptors(system);
 	renderPasses.Tidy(system);
+	fontRenderPass = nullptr;
 	depthBufferFormat = VK_FORMAT_UNDEFINED;
 
 	// Create new things
-	swapChain.Create(system, windowSurface, windowWidth, windowHeight, vSync, "Application");
+	if (!swapChain.Create(system, windowSurface, windowWidth, windowHeight, vSync, "Application"))
+		return;
+
+	windowWidth = swapChain.GetWorkingExtent().width;
+	windowHeight = swapChain.GetWorkingExtent().height;
 	SetupRenderPasses(renderPasses, system, swapChain.GetImageFormat());
 	if (GetTextHelper()->Enabled())
 	{	// Use separate render pass as main one might not be compatible
@@ -88,7 +94,7 @@ void VulkanApplication::CreateCommandBuffers(VulkanSystem& system, RenderPasses&
 			system.DebugEndRegion(commandBuffer);
 		}, "DrawCmds");
 
-	GetTextHelper()->CreateFontCommandBuffers(fontRenderPass);
+	GetTextHelper()->CreateFontCommandBuffers(system, fontRenderPass);
 }
 
 void VulkanApplication::TidyDescriptors(VulkanSystem& system)
@@ -406,10 +412,10 @@ void VulkanApplication::ResetPrints()
 	GetTextHelper()->ResetPrints();
 }
 
-void VulkanApplication::ProcessPrints(VkExtent2D workingExtent)
+void VulkanApplication::ProcessPrints(VulkanSystem& system, VkExtent2D workingExtent)
 {
 	bool redraw = false, recreate = false;
-	GetTextHelper()->Process(&redraw, &recreate);
+	GetTextHelper()->Process(system, &redraw, &recreate);
 	if (recreate)
 	{
 		RecreateObjects();
@@ -419,7 +425,7 @@ void VulkanApplication::ProcessPrints(VkExtent2D workingExtent)
 		RedrawScene();
 
 	for (auto font : GetTextHelper()->GetFontsInuse())
-		static_cast<Vulkan2DFont*>(font)->Setup(*this, workingExtent, *fontRenderPass);
+		static_cast<Vulkan2DFont*>(font)->Setup(*this, workingExtent, *fontRenderPass, system);
 }
 
 bool VulkanApplication::ObjectsCreated(VulkanSystem &system, RenderPasses& renderPasses)
@@ -473,7 +479,7 @@ void VulkanApplication::SetTextHelper(ITextHelper* helper)
 ITextHelper* VulkanApplication::GetTextHelper()
 {
 	if (!textHelper)
-		throw std::runtime_error("TextHelper not set!");
+		textHelper.reset(new ITextHelper());
 
 	return textHelper.get();
 }

@@ -6,8 +6,9 @@
 class FontData;
 class Heights;
 class TypeSetter;
+class VulkanSystem;
 
-extern std::set<FontData*> ProcessPrints(const std::set<TypeSetter*>& typeSetters, bool* redraw, bool* recreate);
+extern std::set<FontData*> ProcessAllPrints(const std::set<TypeSetter*>& typeSetters, bool* redraw, bool* recreate, VulkanSystem* pSystem = nullptr);
 
 const size_t INVALID_SIZE = (size_t)-1;
 

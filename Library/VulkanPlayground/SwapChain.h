@@ -18,7 +18,7 @@ class SwapChain : public ITidy
 {
 public:
 	SwapChain();
-	void Create(VulkanSystem &system, VkSurfaceKHR windowSurface, uint32_t width, uint32_t height, bool vSync, const std::string& debugName);
+	bool Create(VulkanSystem &system, VkSurfaceKHR windowSurface, uint32_t width, uint32_t height, bool vSync, const std::string& debugName);
 	void Tidy(VulkanSystem& system) override;
 
 	void CreateFrameBuffers(VulkanSystem &system, RenderPasses& renderPasses, VkFormat depthBufferFormat, const std::string& debugName);

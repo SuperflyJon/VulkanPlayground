@@ -24,7 +24,7 @@ int main()
 		do
 		{
 			auto& app = appGroups.GetCurrentApp();
-			app.GetTextHelper()->LoadStrings(windowSystem.GetVulkanSystem());
+			app.GetTextHelper()->LoadStrings();
 			ConUtils::OutputYellow(StrUtils::UTF32toUTF8(((BasicStrings*)app.GetTextHelper())->GetTitle()));
 
 			windowSystem.RunApp(app);
@@ -44,9 +44,8 @@ BasicStrings::BasicStrings(int resVal)
 {}
 BasicStrings::~BasicStrings() = default;
 
-void BasicStrings::LoadStrings(VulkanSystem& system)
+void BasicStrings::LoadStrings()
 {
-	pSystem = &system;
 	if (stringBase != 0 && appTitle.empty())
 	{
 		appTitle.Load(stringBase);
@@ -66,7 +65,7 @@ void BasicStrings::PrintMainText(bool app3D, bool lightApp)
 	{
 		PrintString(*mainText, groupString, glm::vec3(0.75f), 0.6f);
 		
-		static Vulkan2DFont headingFont(*pSystem, "Times New Roman", 48);
+		static Vulkan2DFont headingFont("Times New Roman", 48);
 		PrintStringFont(headingFont, *mainText, appTitle, glm::vec3(1, 1, .3));
 		PrintString(*mainText, subGroupString, glm::vec3(0.75f), 0.6f);
 

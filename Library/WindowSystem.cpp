@@ -32,7 +32,8 @@ void WindowSystem::RunApp(VulkanApplication& app)
 		app.GetWindowSize(window);
 
 		FPSTimer fpsTimer;
-		bool minimised = false, windowShown = false;
+		bool minimised = (app.GetWindowWidth() == 0) || (app.GetWindowHeight() == 0);
+		bool windowShown = false;
 
 		while (Running())
 		{
@@ -53,7 +54,7 @@ void WindowSystem::RunApp(VulkanApplication& app)
 			app.UpdateCamera(fpsTimer.LastFrameTime(), window.GetEventData());
 			app.ResetPrints();
 			app.AppUpdateScene(system, fpsTimer);
-			app.ProcessPrints(swapChain.GetWorkingExtent());
+			app.ProcessPrints(system, swapChain.GetWorkingExtent());
 
 			if (!app.ObjectsCreated(system, renderPasses))
 				continue;	// Loop around to recreate things
@@ -77,10 +78,7 @@ void WindowSystem::RunApp(VulkanApplication& app)
 				app.GetWindowSize(window);
 				minimised = (app.GetWindowWidth() == 0) || (app.GetWindowHeight() == 0);
 				if (!minimised)
-				{
-	//				window.Hide(); window.Show();	// Workaround issue with GLFW resizing not working quite correctly... (TODO: Try latest GLFW and see if it stil goes wrong - seemns okay now?)
 					app.RecreateObjects();
-				}
 			}
 			fpsTimer.Sample();
 		}

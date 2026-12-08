@@ -10,6 +10,7 @@ class CharData;
 class FontData;
 class FreeTypeFont;
 class CharData;
+class VulkanSystem;
 
 enum class HorizontalAlignment { Left, Right };
 enum class VerticalAlignment { Up, Down };
@@ -37,7 +38,7 @@ public:
 	virtual bool IsValid() const { return true; }
 	virtual void Reset()
 	{
-		bufferSize = 0;
+//		bufferSize = 0;
 	}
 
 	void LoadFont(const std::vector<const PrintInfo*>& prints);
@@ -55,7 +56,7 @@ public:
 
 	bool Update(const std::vector<const PrintInfo*>& prints);
 
-	virtual void SetupBuffers() {};
+	virtual void SetupBuffers(VulkanSystem* /*system*/) {};
 
 protected:
 	void SetupKerning(FreeTypeFont& ft_font, const std::u32string& text);

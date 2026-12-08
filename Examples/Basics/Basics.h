@@ -10,7 +10,7 @@ public:
 	BasicStrings(int resVal);
 	~BasicStrings();
 
-	void LoadStrings(VulkanSystem& system) override;
+	void LoadStrings() override;
 	void PrintMainText(bool app3D, bool lightApp) override;
 	void SetGroupStrings(const std::string& groups, const std::string& subGroup)
 	{

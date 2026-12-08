@@ -209,7 +209,7 @@ bool GLFW::CheckFoKeyPresses(VulkanApplication& app)
 		if (KeyPressed(GLFW_KEY_F11))
 		{
 			ToggleFullscreen();
-			return true;
+			app.RecreateObjects();
 		}
 	}
 	return false;

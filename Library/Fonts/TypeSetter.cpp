@@ -452,7 +452,7 @@ void TypeSetter::TrimPrints(size_t newSize)
 	prints.erase(prints.begin() + newSize, prints.end());
 }
 
-std::set<FontData*> ProcessPrints(const std::set<TypeSetter*>& typeSetters, bool* redraw, bool* recreate)
+std::set<FontData*> ProcessAllPrints(const std::set<TypeSetter*>& typeSetters, bool* redraw, bool* recreate, VulkanSystem* pSystem)
 {
 	*redraw = false;
 	*recreate = false;
@@ -487,7 +487,7 @@ std::set<FontData*> ProcessPrints(const std::set<TypeSetter*>& typeSetters, bool
 
 	for (auto font : currentFonts)
 	{
-		font->SetupBuffers();
+		font->SetupBuffers(pSystem);
 	}
 
 	for (auto typeSetter : typeSetters)

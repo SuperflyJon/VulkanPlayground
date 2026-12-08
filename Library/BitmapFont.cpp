@@ -47,15 +47,15 @@ void Vulkan2DFont::SetupBackdrop(size_t x, size_t y, size_t backdropWidth, size_
 	data.rgbColours = charData.Coloured() ? 1 : 0;
 }
 
-void Vulkan2DFont::SetupBuffers()
+void Vulkan2DFont::SetupBuffers(VulkanSystem* pSystem)
 {
 	if (bufferSize > 0 && (!fontBuffer.Created() || bufferSize != CurBufCharCount()))
 	{
 		if (fontBuffer.Created())
-			system.DeviceWaitIdle();	// Might be in use in command buffer
+			pSystem->DeviceWaitIdle();	// Might be in use in command buffer
 
-		fontBuffer.Create(system, sizeof(PosData) * bufferSize, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT, "vertexData");
-		vertexMemory = fontBuffer.Map(system.GetDevice());
+		fontBuffer.Create(*pSystem, sizeof(PosData) * bufferSize, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT, "vertexData");
+		vertexMemory = fontBuffer.Map(pSystem->GetDevice());
 		pData = (PosData*)vertexMemory;
 
 		if (bufferSize < CurBufCharCount())
@@ -69,7 +69,7 @@ void Vulkan2DFont::SetupBuffers()
 	}
 }
 
-void Vulkan2DFont::Setup(VulkanApplication& theApp, VkExtent2D workingExtent, const RenderPass& renderPass)
+void Vulkan2DFont::Setup(VulkanApplication& theApp, VkExtent2D workingExtent, const RenderPass& renderPass, VulkanSystem& system)
 {
 	if (!IsValid())
 	{
@@ -104,7 +104,7 @@ void Vulkan2DFont::Setup(VulkanApplication& theApp, VkExtent2D workingExtent, co
 	}
 }
 
-void Vulkan2DFont::Draw(VkCommandBuffer commandBuffer)
+void Vulkan2DFont::Draw(VkCommandBuffer commandBuffer, VulkanSystem& system)
 {
 	if (bufferSize == 0)
 		return;	// Nothing to draw in this font

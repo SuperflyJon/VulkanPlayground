@@ -51,10 +51,10 @@ int main()
 			}
 
 			bool redraw, recreate;
-			ProcessPrints({ &printer }, &redraw, &recreate);
+			ProcessAllPrints({ &printer }, &redraw, &recreate);
 
-			if (redraw)
-				std::cout << "!! Redraw required\n";
+//			if (redraw)
+//				std::cout << "!! Redraw required\n";
 			if (recreate)
 				std::cout << "!! Recreate required\n";
 

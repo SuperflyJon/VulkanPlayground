@@ -21,19 +21,21 @@ void SwapChain::Tidy(VulkanSystem& system)
 	}
 }
 
-void SwapChain::Create(VulkanSystem &system, VkSurfaceKHR windowSurface, uint32_t width, uint32_t height, bool vSync, const std::string& debugName)
+bool SwapChain::Create(VulkanSystem &system, VkSurfaceKHR windowSurface, uint32_t width, uint32_t height, bool vSync, const std::string& debugName)
 {
 	swapChainDetails = GetSwapChainSupportDetails(system.GetPhysicalDevice(), windowSurface);
 
-	swapChainImageFormat = ChooseSwapSurfaceFormat(swapChainDetails.formats);
+	VkExtent2D actualExtent = (swapChainDetails.capabilities.currentExtent.width != std::numeric_limits<uint32_t>::max())
+		? swapChainDetails.capabilities.currentExtent
+		: VkExtent2D{ width, height };
+	actualExtent.width = std::clamp(actualExtent.width, swapChainDetails.capabilities.minImageExtent.width, swapChainDetails.capabilities.maxImageExtent.width);
+	actualExtent.height = std::clamp(actualExtent.height, swapChainDetails.capabilities.minImageExtent.height, swapChainDetails.capabilities.maxImageExtent.height);
 
-	VkExtent2D actualExtent{ width, height };
-	if (swapChainDetails.capabilities.currentExtent.width == std::numeric_limits<uint32_t>::max())
-	{
-		actualExtent.width = std::clamp(actualExtent.width, swapChainDetails.capabilities.minImageExtent.width, swapChainDetails.capabilities.maxImageExtent.width);
-		actualExtent.height = std::clamp(actualExtent.height, swapChainDetails.capabilities.minImageExtent.height, swapChainDetails.capabilities.maxImageExtent.height);
-	}
+	if (actualExtent.width == 0 || actualExtent.height == 0)
+		return false;
+
 	workingExtent = actualExtent;
+	swapChainImageFormat = ChooseSwapSurfaceFormat(swapChainDetails.formats);
 
 	uint32_t minImageCount = VulkanPlayground::bufferCount;
 	minImageCount = std::clamp(minImageCount, swapChainDetails.capabilities.minImageCount, swapChainDetails.capabilities.maxImageCount);	// Clamp to supported range
@@ -80,6 +82,8 @@ void SwapChain::Create(VulkanSystem &system, VkSurfaceKHR windowSurface, uint32_
 	VkFenceCreateInfo fenceInfo{ VK_STRUCTURE_TYPE_FENCE_CREATE_INFO };
 	fenceInfo.flags = VK_FENCE_CREATE_SIGNALED_BIT;
 	vkCreateFence(system.GetDevice(), &fenceInfo, nullptr, &inFlightFence);
+
+	return true;
 }
 
 void SwapChain::CreateFrameBuffers(VulkanSystem &system, RenderPasses& renderPasses, VkFormat depthBufferFormat, const std::string& debugName)

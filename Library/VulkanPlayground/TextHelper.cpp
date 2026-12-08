@@ -29,7 +29,7 @@ void ITextHelper::ResetPrints()
 		font->Reset();
 }
 
-TypeSetter& TextHelperBase::PrintStringFont(FontData& font, TypeSetter& typeSetter, const UnicodeString& unicodeString, glm::vec3 fontColour, float scale)
+TypeSetter& ITextHelper::PrintStringFont(FontData& font, TypeSetter& typeSetter, const UnicodeString& unicodeString, glm::vec3 fontColour, float scale)
 {
 	if (ShowingText() && typeSetter.Visible())
 	{
@@ -158,26 +158,26 @@ void TextHelperBase::PrintMainText(bool App3D, bool lightApp)
 FontData& ITextHelper::GetFont()
 {
 	if (defaultFont == nullptr)
-		defaultFont = std::make_unique<Vulkan2DFont>(*pSystem);
+		defaultFont = std::make_unique<Vulkan2DFont>();
 	return *defaultFont;
 }
 
-void ITextHelper::CreateFontCommandBuffers(RenderPass* fontRenderPass)
+void ITextHelper::CreateFontCommandBuffers(VulkanSystem& system, RenderPass* fontRenderPass)
 {
 	if (fontRenderPass)
 	{
-		fontRenderPass->CreateCmdBuffers(*pSystem, [this](VkCommandBuffer commandBuffer)
+		fontRenderPass->CreateCmdBuffers(system, [this, &system](VkCommandBuffer commandBuffer)
 			{
-				pSystem->DebugStartRegion(commandBuffer, "2dFont Drawing", { 0.0f, 1.0f, 1.0f });
+				system.DebugStartRegion(commandBuffer, "2dFont Drawing", { 0.0f, 1.0f, 1.0f });
 				for (auto font : fontsInuse)
-					dynamic_cast<Vulkan2DFont*>(font)->Draw(commandBuffer);
-				pSystem->DebugEndRegion(commandBuffer);
+					dynamic_cast<Vulkan2DFont*>(font)->Draw(commandBuffer, system);
+				system.DebugEndRegion(commandBuffer);
 			}, "FontCmds");
 	}
 }
 
-void ITextHelper::Process(bool* redraw, bool* recreate)
+void ITextHelper::Process(VulkanSystem& system, bool* redraw, bool* recreate)
 {
-	auto currentFonts = ProcessPrints(registeredTypeSetters, redraw, recreate);
+	auto currentFonts = ProcessAllPrints(registeredTypeSetters, redraw, recreate, &system);
 	fontsInuse.insert(currentFonts.begin(), currentFonts.end());
 }
